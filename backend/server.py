@@ -65,6 +65,7 @@ from dhan_stream import DhanStream
 from market_dashboard_stream import MarketDashboardStreamManager
 import definedge_otp_email
 import vendor_pause
+import site_pause
 import fyers_auth
 import fyers_budget
 from fyers_client import FyersClient, INDEX_SYMBOLS as FYERS_INDEX_SYMBOLS
@@ -2103,9 +2104,10 @@ async def on_startup():
     # process (see definedge_stream.py) -- a no-op loop until today's OTP
     # login has been done (definedge.ws_credentials() returns None until
     # then), not a hard dependency for the rest of startup.
-    definedge_stream.start()
     global fyers_live, fyers_vector_runner, fyers_exitline, fyers_markets_feed
-    if fyers_auth.enabled():
+    if not site_pause.paused():
+        definedge_stream.start()
+    if fyers_auth.enabled() and not site_pause.paused():
         # FYERS live prices: one quotes request every FYERS_FEED_INTERVAL s (15 by default), only while the
         # NSE session is open, within the free plan's request budget (see fyers_feed.py).
         fyers_live = FyersFeed(FyersClient(db), _is_market_open)
@@ -2130,12 +2132,14 @@ async def on_startup():
             fyers_vector_runner = FyersVectorRunner(
                 FyersVectorService(db, _fyers_client, fyers_live, _fyers_store), fyers_live, _fyers_store, _is_market_open)
             fyers_vector_runner.start()
-    await index_vector_stream.start()
-    dhan_stream.start()
+    if not site_pause.paused():
+        await index_vector_stream.start()
+        dhan_stream.start()
     # Resolving ~20 index names against Dhan's master takes a few seconds
     # (a real CSV download, see dhan_master.py) -- backgrounded so a slow
     # Dhan fetch never delays the rest of startup.
-    asyncio.create_task(market_dashboard_stream.start())
+    if not site_pause.paused():
+        asyncio.create_task(market_dashboard_stream.start())
     # REVERTED 2026-08-28: an eager FUT+OPT+NSE warm-up here (~83,500
     # entries -- the full Dhan master, permanently resident) was added
     # 2026-08-27 to fix a 51s cold-start 502 on the first options chart
@@ -2352,6 +2356,7 @@ app.include_router(us_markets_router, prefix="/api")
 multi_market_router = create_multi_market_router(db, get_current_admin, get_current_user, CRON_SECRET)
 app.include_router(multi_market_router, prefix="/api")
 
+app.middleware("http")(site_pause.gate)   # registered before CORS so CORS headers wrap the 503s too
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
