@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import SmoothScroll from "@/components/site/SmoothScroll";
+import MaintenanceNotice from "@/components/site/MaintenanceNotice";
 import Landing from "@/pages/Landing";
 import RouteMeta from "@/components/site/RouteMeta";
 import PausedFeature from "@/components/site/PausedFeature";
@@ -51,6 +52,8 @@ export const AppShell = ({ Router = BrowserRouter, routerProps = {} }) => {
 
   return (
     <div className="App bg-void text-white">
+      <MaintenanceNotice />
+      <div data-site-root>
       <div className="grain" />
       <Router {...routerProps}>
         <SmoothScroll>
@@ -113,6 +116,7 @@ export const AppShell = ({ Router = BrowserRouter, routerProps = {} }) => {
           </Suspense>
         </SmoothScroll>
       </Router>
+      </div>
       <Toaster
         position="bottom-right"
         theme={theme}
